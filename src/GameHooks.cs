@@ -58,6 +58,31 @@ namespace SpeedrunTools
         public static bool GameEnded { get { try { return Progress != null && Progress.GameEnded; } catch { return false; } } }
 
         public static int Podcasts { get { try { return Stats != null ? Stats.GetPodcastCount() : 0; } catch { return 0; } } }
+        /// <summary>The podcasts' ids (their dialogue titles, like Podcast_004_EyeContact), or empty before a level loads.</summary>
+        public static System.Collections.Generic.List<string> PodcastIds()
+        {
+            var ids = new System.Collections.Generic.List<string>();
+            try
+            {
+                var db = Stats != null ? Traverse.Create(Stats).Field("_podcastsDatabase").GetValue() : null;
+                var list = db != null ? Traverse.Create(db).Field("conversations").GetValue() as System.Collections.IEnumerable : null;
+                if (list != null) foreach (var c in list) { var t = Traverse.Create(c).Property("Title").GetValue<string>() ?? Traverse.Create(c).Field("Title").GetValue<string>(); if (!string.IsNullOrEmpty(t)) ids.Add(t); }
+            }
+            catch { }
+            return ids;
+        }
+
+        /// <summary>Whether this podcast has been heard in the current playthrough (the game's own record, the one its count uses).</summary>
+        public static bool PodcastHeard(string id)
+        {
+            try
+            {
+                var lv = Stats != null ? Traverse.Create(Stats).Field("_levelVariables").GetValue<Isto.GTW.Managers.LevelVariables>() : null;
+                return lv != null && lv.GetBool(id + "_Triggered");
+            }
+            catch { return false; }
+        }
+
         public static int PodcastTotal { get { try { int n = Stats != null ? Stats.GetPodcastTotal() : 0; return n > 0 ? n : 19; } catch { return 19; } } }
 
         private static readonly string[] MainChapters =
