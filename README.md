@@ -2,6 +2,8 @@
 
 A BepInEx 5 plugin for **Get To Work** with an FPS display, an FPS switcher, an input viewer, and grab, podcast and attempt counters. Everything can be switched on and off, moved and resized. Setups are saved as profiles, and it all works with a controller.
 
+![The tools menu over a level, with the FPS display, grab counter by split, attempt counter, podcast list by split, input viewer and verification label around it](docs/overlays-and-menu.webp)
+
 ## Features
 
 - **FPS:** live FPS, cap and lows, optional frame-time graph, editable cap presets with key and pad binds, a cycle key, and import from FPS Limit Mod. The switcher can be turned off entirely, leaving the game's own frame-rate setting (the display keeps working).
