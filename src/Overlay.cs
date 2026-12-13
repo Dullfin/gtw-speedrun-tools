@@ -29,12 +29,24 @@ namespace SpeedrunTools
         public const float MinScale = 0.2f, MaxScale = 2.5f;
         private static float Unit => Screen1 * Mathf.Clamp(Store.Active.HudScale, MinScale, MaxScale);
         /// <summary>The verification label never goes below half, so it stays readable on a run video.</summary>
-        private static float MinOpacity(string id) => id == Ids.Label ? 0.5f : 0.1f;
+        // opacity fades a widget's background only; its text and graphics stay fully visible, so any widget can go to 0%
+        private static float MinOpacity(string id) => 0f;
+        private static float _bg = 1f; // the background opacity of the widget being drawn
+
+        /// <summary>A widget's background panel, faded by its opacity. A border (the Practice Mod warning) stays solid.</summary>
+        private static void Bg(Rect r, Color fill, float radius, Color? border = null)
+        {
+            fill.a *= _bg;
+            // drawn into a texture, a see-through fill keeps only a² of its alpha: give it √a so it shows as a
+            if (BehindMenu.Drawing) fill.a = Mathf.Sqrt(fill.a);
+            if (fill.a < 0.004f && !border.HasValue) return;
+            Theme.Box(r, fill, radius, border);
+        }
         private static float OpacityOf(string id, WidgetPlace w) => Mathf.Clamp(w.Opacity, MinOpacity(id), 1f);
 
         private static float UnitOf(WidgetPlace w) => Unit * Mathf.Clamp(w.Scale, MinScale, MaxScale);
 
-        private static readonly Color Slash = Theme.SlashGrey;
+        private static Color Slash => Theme.SlashGrey;
         private static readonly Color Ink = new Color(0x0E / 255f, 0x1A / 255f, 0x12 / 255f);
 
         public static void Update()
@@ -82,18 +94,24 @@ namespace SpeedrunTools
             bool streamingHide = Store.Settings.StreamFiles && Store.Settings.HideOverlaysWhenStreaming;
             // building a level in the GTW Level Editor: nothing shows (not even the label) until you play it
             if (!Editing && Store.Settings.HideInLevelEditor && LevelEditorLink.Editing) return;
+            // the opening, title and loading screens show only the verification label (and the FPS-switch message)
+            bool outOfPlay = !Editing && GameHooks.OutOfPlay;
+            // the game's pause and settings menus: nothing is drawn over them; the overlays go on a layer behind instead
+            if (!Editing && Pause.GameMenuShown && !BehindMenu.Drawing) return;
             foreach (var id in Ids.All)
             {
                 var w = p.W(id);
-                bool show = Editing ? w.On || id == _selected : w.On && (!HideAll && !streamingHide || id == Ids.Label);
+                bool show = Editing ? w.On || id == _selected : w.On && (!HideAll && !streamingHide && !outOfPlay || id == Ids.Label);
                 if (id == Ids.Toast) show = Editing ? p.ToastOnSwitch || id == _selected : p.ToastOnSwitch && Toast.Visible && !HideAll;
                 if (!show) continue;
                 var old = GUI.color;
-                float alpha = OpacityOf(id, w);
-                if (Editing && (id == Ids.Toast ? !p.ToastOnSwitch : !w.On)) alpha *= 0.4f;
+                _bg = OpacityOf(id, w);
+                // in the layout editor, widgets that are switched off show faded as a whole
+                float alpha = Editing && (id == Ids.Toast ? !p.ToastOnSwitch : !w.On) ? 0.4f : 1f;
                 GUI.color = new Color(old.r, old.g, old.b, old.a * alpha);
                 DrawWidget(id, w, RectOf(id), UnitOf(w));
                 GUI.color = old;
+                _bg = 1f;
             }
             if (!Editing && !Store.Settings.MenuSeen && !Menu.Open) MenuHint();
             if (Editing) DrawEditor();
@@ -119,7 +137,7 @@ namespace SpeedrunTools
         {
             string text = LabelText(w);
             bool practice = OtherMods.PracticeLoaded;
-            Theme.Box(r, new Color(0f, 0f, 0f, 0.6f), Mathf.Round(4 * u), practice ? Theme.Bad : (Color?)null);
+            Bg(r, new Color(0f, 0f, 0f, 0.6f), Mathf.Round(4 * u), practice ? Theme.Bad : (Color?)null);
             if (practice) text = text.Replace(PracticeTag, $"<color=#{ColorUtility.ToHtmlStringRGB(Theme.Bad)}>{PracticeTag}</color>");
             Theme.Write(new Rect(r.x + 8 * u, r.y, r.width, r.height), text, Theme.Soft, 11 * u, TextAnchor.MiddleLeft, false, true);
         }
@@ -145,7 +163,7 @@ namespace SpeedrunTools
 
         private static void FpsWidget(WidgetPlace w, Rect r, float u)
         {
-            Theme.Box(r, Theme.Hud, Mathf.Round(8 * u));
+            Bg(r, Theme.Hud, Mathf.Round(8 * u));
             string cur = Fps.Current > 0 ? Mathf.RoundToInt(Fps.Current).ToString() : "--";
             string low = Fps.Low < float.MaxValue ? Mathf.RoundToInt(Fps.Low).ToString() : "--";
             bool dipped = Fps.Cap > 0 && Fps.Low < Fps.Cap - 2;
@@ -196,7 +214,7 @@ namespace SpeedrunTools
 
         private static void Grabs(Rect r, float u)
         {
-            Theme.Box(r, Theme.Hud, Mathf.Round(8 * u));
+            Bg(r, Theme.Hud, Mathf.Round(8 * u));
             Theme.Write(new Rect(r.x + 12 * u, r.y, 120 * u, r.height), "GRABS", Theme.Dim, 13 * u, TextAnchor.MiddleLeft, true);
             float right = r.xMax - 12 * u;
             var pb = RunStats.Pb;
@@ -217,7 +235,7 @@ namespace SpeedrunTools
 
         private static void Splits(Rect r, float u)
         {
-            Theme.Box(r, Theme.Hud, Mathf.Round(8 * u));
+            Bg(r, Theme.Hud, Mathf.Round(8 * u));
             var pb = RunStats.Pb;
             float rowH = 17 * u, cx = r.x + 12 * u, cw = r.width - 24 * u;
             float c1 = cw - (26 + 26 + 30) * u;
@@ -240,7 +258,7 @@ namespace SpeedrunTools
                 Row("Total", RunStats.Grabs.ToString(), "-", "", Theme.Muted, Theme.Text, true);
                 return;
             }
-            int n = RunStats.SplitGrabs.Length;
+            int n = GameHooks.SplitCount;
             int cur = Mathf.Clamp(GameHooks.Chapter, 0, n - 1);
             int from = Mathf.Clamp(cur - 3, 0, Mathf.Max(0, n - 4));
             for (int i = from; i < from + 4 && i < n; i++)
@@ -266,7 +284,7 @@ namespace SpeedrunTools
         /// </summary>
         private static void Times(WidgetPlace w, Rect r, float u)
         {
-            Theme.Box(r, Theme.Hud, Mathf.Round(8 * u));
+            Bg(r, Theme.Hud, Mathf.Round(8 * u));
             float rowH = 17 * u, cx = r.x + 12 * u, cw = r.width - 24 * u;
             float wName = 38 * u, wTime = 56 * u, wBest = 56 * u, wDelta = 48 * u;
             float yy = r.y + 10 * u;
@@ -313,7 +331,7 @@ namespace SpeedrunTools
             }
             yy += 3 * u;
             Theme.Fill(new Rect(cx, yy - 2 * u, cw, Mathf.Max(1f, 1f * u)), new Color(1f, 1f, 1f, 0.15f));
-            Row("SoB", "", SplitTimes.Format(rec.SumOfBest), rec.Complete ? "" : "partial", "", Theme.Text, Theme.Text, Theme.Muted, true);
+            Row("SoB", "", SplitTimes.Format(rec.SumOfBest), rec.Complete ? "" : rec.WithBest + "/" + rec.Best.Length, "", Theme.Text, Theme.Text, Theme.Muted, true);
         }
 
         /// <summary>Cuts a name with "…" so it fits a column (long chapter names in the splits table).</summary>
@@ -341,10 +359,16 @@ namespace SpeedrunTools
 
         private static void Pods(WidgetPlace w, Rect r, float u)
         {
-            Theme.Box(r, Theme.Hud, Mathf.Round(8 * u));
+            Bg(r, Theme.Hud, Mathf.Round(8 * u));
             int n = GameHooks.Podcasts, total = GameHooks.PodcastTotal;
             float top = w.Style == "number" ? r.height : 42 * u;
             Theme.Write(new Rect(r.x + 12 * u, r.y, 120 * u, top), "PODCASTS", Theme.Dim, 13 * u, TextAnchor.MiddleLeft, true);
+            if (GameHooks.Doinkler)
+            {
+                // the Doinkler levels have no podcasts: say so rather than show the main game's
+                Theme.Write(new Rect(r.x + 12 * u, r.y, r.width - 24 * u, top), "None in Doinkler", Theme.Muted, 12 * u, TextAnchor.MiddleRight);
+                return;
+            }
             string of = "/" + total;
             var m = Theme.Measure(of, 16 * u, true, true);
             Theme.Write(new Rect(r.xMax - 12 * u - m.x, r.y + 2 * u, m.x, top), of, Slash, 16 * u, TextAnchor.MiddleLeft, true, true);
@@ -363,7 +387,7 @@ namespace SpeedrunTools
                     bool now = s == cur;
                     var row = new Rect(r.x + 12 * u, y, r.width - 24 * u, 16 * u);
                     if (now) Theme.Box(new Rect(r.x + 6 * u, y, r.width - 12 * u, 16 * u), new Color(1f, 1f, 1f, 0.08f), Mathf.Round(3 * u));
-                    Theme.Write(row, GameHooks.ChapterShort(s), now ? Theme.HudAccent : Theme.Dim, 12 * u, TextAnchor.MiddleLeft, true, true);
+                    Theme.Write(row, GameHooks.ChapterShort(s), now ? Theme.Text : Theme.Dim, 12 * u, TextAnchor.MiddleLeft, true, true);
                     Theme.Write(new Rect(row.x + 42 * u, y, 50 * u, row.height), $"{heard}/{target}", left == 0 ? Theme.Good : Theme.Text, 12 * u, TextAnchor.MiddleLeft, false, true);
                     Theme.Write(row, left == 0 ? "done" : left + " left", left == 0 ? Theme.Good : now ? Theme.Text : Theme.Muted, 12 * u, TextAnchor.MiddleRight, false, true);
                     y += 16 * u;
@@ -376,7 +400,7 @@ namespace SpeedrunTools
 
         private static void Attempts(Rect r, float u)
         {
-            Theme.Box(r, Theme.Hud, Mathf.Round(8 * u));
+            Bg(r, Theme.Hud, Mathf.Round(8 * u));
             var top = new Rect(r.x + 12 * u, r.y + 8 * u, r.width - 24 * u, 32 * u);
             Theme.Write(top, "ATTEMPT", Theme.Dim, 12 * u, TextAnchor.MiddleLeft, true);
             Theme.Write(top, "#" + Store.Active.Attempts, Theme.Text, 24 * u, TextAnchor.MiddleRight, true, true);
@@ -394,7 +418,7 @@ namespace SpeedrunTools
             float gap = dm.x > 0 ? 10 * u : 0;
             float w = 14 * u + tm.x + gap + dm.x + 14 * u;
             var pill = new Rect(r.center.x - w / 2f, r.y, w, r.height);
-            Theme.Box(pill, new Color(18 / 255f, 20 / 255f, 26 / 255f, 0.88f), Mathf.Round(8 * u));
+            Bg(pill, new Color(18 / 255f, 20 / 255f, 26 / 255f, 0.88f), Mathf.Round(8 * u));
             Theme.Write(new Rect(pill.x + 14 * u, pill.y, tm.x, pill.height), title, Theme.Secondary, 15 * u, TextAnchor.MiddleLeft, true, true);
             if (dm.x > 0) Theme.Write(new Rect(pill.x + 14 * u + tm.x + gap, pill.y, dm.x, pill.height), detail, Theme.Dim, 13 * u);
         }
@@ -523,9 +547,14 @@ namespace SpeedrunTools
             Theme.Write(new Rect(x, y + 20, 240, 22), $"X {Mathf.RoundToInt(w.X * 100)}%  Y {Mathf.RoundToInt(w.Y * 100)}%", Theme.Muted, 12, TextAnchor.MiddleLeft, false, true);
             x += 165;
 
+            // widths come from the text, so the game's wider font doesn't spill out of the controls
+            float LabelW(string t) => Theme.Measure(t, 13).x + 8;
+            float BtnW(string t, GUIStyle st, float min) => Mathf.Max(min, st.CalcSize(new GUIContent(t)).x + 24);
+
             // size and opacity: label, −, value, +
-            void Stepper(string label, float labelW, string value, System.Action down, System.Action up)
+            void Stepper(string label, string value, System.Action down, System.Action up)
             {
+                float labelW = LabelW(label);
                 Theme.Write(new Rect(x, y, labelW, rowH), label, Theme.Dim, 13);
                 x += labelW;
                 if (GUI.Button(new Rect(x, y, 40, rowH), "−", _arrow)) down();
@@ -535,12 +564,13 @@ namespace SpeedrunTools
                 if (GUI.Button(new Rect(x, y, 40, rowH), "+", _arrow)) up();
                 x += 40 + 18;
             }
-            Stepper("Size", 36, Mathf.RoundToInt(w.Scale * 100) + "%", () => Resize(-0.1f), () => Resize(0.1f));
-            Stepper("Opacity", 58, Mathf.RoundToInt(OpacityOf(_selected, w) * 100) + "%", () => Fade(-0.1f), () => Fade(0.1f));
+            Stepper("Size", Mathf.RoundToInt(w.Scale * 100) + "%", () => Resize(-0.1f), () => Resize(0.1f));
+            Stepper("Opacity", Mathf.RoundToInt(OpacityOf(_selected, w) * 100) + "%", () => Fade(-0.1f), () => Fade(0.1f));
 
             // snap to a corner or edge
-            Theme.Write(new Rect(x, y, 56, rowH), "Snap to", Theme.Dim, 13);
-            x += 56;
+            float snapW = LabelW("Snap to");
+            Theme.Write(new Rect(x, y, snapW, rowH), "Snap to", Theme.Dim, 13);
+            x += snapW;
             string[] arrows = { "↖", "↑", "↗", "↙", "↘" };
             for (int i = 0; i < arrows.Length; i++)
             {
@@ -549,16 +579,19 @@ namespace SpeedrunTools
             }
             x += 10;
 
-            if (GUI.Button(new Rect(x, y, 90, rowH), Snap ? "Snap: on" : "Snap: off", Snap ? Theme.PrimarySmall : Theme.BtnSmall)) Snap = !Snap;
-            x += 90 + 6;
-            if (GUI.Button(new Rect(x, y, 64, rowH), "Reset", Theme.BtnSmall))
+            var snapStyle = Snap ? Theme.PrimarySmall : Theme.BtnSmall;
+            float toggleW = BtnW("Snap: off", snapStyle, 90); // sized for the longer label, so it doesn't jump
+            if (GUI.Button(new Rect(x, y, toggleW, rowH), Snap ? "Snap: on" : "Snap: off", snapStyle)) Snap = !Snap;
+            x += toggleW + 6;
+            if (GUI.Button(new Rect(x, y, BtnW("Reset", Theme.BtnSmall, 64), rowH), "Reset", Theme.BtnSmall))
             {
                 var d = Defaults.Widget(_selected);
                 w.X = d.X; w.Y = d.Y; w.Scale = 1f; w.Opacity = 1f;
                 Store.MarkProfile();
             }
-            if (GUI.Button(new Rect(sw - 22 - 124, y, 124, rowH), "Save layout", Theme.PrimarySmall)) Finish(true);
-            if (GUI.Button(new Rect(sw - 22 - 124 - 8 - 80, y, 80, rowH), "Cancel", Theme.BtnSmall)) Finish(false);
+            float saveW = BtnW("Save layout", Theme.PrimarySmall, 124), cancelW = BtnW("Cancel", Theme.BtnSmall, 80);
+            if (GUI.Button(new Rect(sw - 22 - saveW, y, saveW, rowH), "Save layout", Theme.PrimarySmall)) Finish(true);
+            if (GUI.Button(new Rect(sw - 22 - saveW - 8 - cancelW, y, cancelW, rowH), "Cancel", Theme.BtnSmall)) Finish(false);
 
             Theme.Write(new Rect(22, y + rowH + 10, sw - 44, 22),
                 "Click a widget to select it · [ ] next widget · arrows nudge (Shift: ×10) · wheel resizes · Enter save · Ctrl+Z cancel      " + (Pad.PlayStation ? "Pad: R1 next · stick moves · Square/Triangle size · Cross save · Circle cancel" : "Pad: RB next · stick moves · X/Y size · A save · B cancel"),

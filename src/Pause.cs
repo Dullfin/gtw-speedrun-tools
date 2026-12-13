@@ -21,8 +21,33 @@ namespace SpeedrunTools
         private static readonly AccessTools.FieldRef<SimpleGameMenuStateMachine, UISimpleGameMenuState> GameMenuState =
             AccessTools.FieldRefAccess<SimpleGameMenuStateMachine, UISimpleGameMenuState>("_coreUIGameMenuState");
 
+        /// <summary>
+        /// The game's own pause menu (or a screen opened from it, like settings) is on screen, and not because the
+        /// tools opened it under themselves: the overlays stay out of its way.
+        /// </summary>
+        public static bool GameMenuShown { get; private set; }
+
+        /// <summary>The game's pause menu panel, while it's open.</summary>
+        public static Transform MenuRoot()
+        {
+            var state = _machine != null ? GameMenuState(_machine) : null;
+            return state == null ? null : state.canvasGroup != null ? state.canvasGroup.transform : state.transform;
+        }
+
+        /// <summary>The screen the menu is on now (the pause menu itself, or one opened from it like settings).</summary>
+        public static Transform CurrentScreen()
+        {
+            try { var s = _machine != null ? _machine.CurrentState : null; return s != null ? s.transform : null; }
+            catch { return null; }
+        }
+        private static SimpleGameMenuStateMachine _machine;
+
         public static void Update(bool toolsOpen, bool pauseWanted)
         {
+            if (_machine == null) _machine = Object.FindAnyObjectByType<SimpleGameMenuStateMachine>();
+            var menu = _machine != null ? _machine.CurrentMenu : null;
+            bool open = menu == GameMenusEnum.GAME || menu == GameMenusEnum.CHEATER;
+            GameMenuShown = open && !(_active && _hidden) && !toolsOpen;
             if (toolsOpen && !_active) Begin(pauseWanted);
             else if (!toolsOpen && _active) End();
             else if (_active) Keep();

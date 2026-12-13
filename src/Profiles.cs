@@ -32,8 +32,9 @@ namespace SpeedrunTools
         public Dictionary<string, WidgetPlace> Widgets = new Dictionary<string, WidgetPlace>();
         public List<FpsPreset> Presets = new List<FpsPreset>();
         public bool ToastOnSwitch = true;
-        public string Primary = "#2B8051";
-        public string Secondary = "#7FB4FF";
+        public string Primary = Theme.GamePrimary;
+        public string Secondary = Theme.GameSecondary;
+        public string Look = "game"; // "game" (Get To Work's own HUD look, the default) or "tools"
         public float HudScale = 1f;
         public float MouseSensitivity = 1f; // how far the input viewer's camera moves for a mouse swipe
         public bool ResetGrabsOnCheckpoint = false;

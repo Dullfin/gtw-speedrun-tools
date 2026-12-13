@@ -14,22 +14,22 @@ namespace SpeedrunTools
         private static Color C(int r, int g, int b, float a = 1f) => new Color(r / 255f, g / 255f, b / 255f, a);
 
         // colours straight from the canvas boards
-        public static readonly Color Panel = C(23, 25, 33, 0.97f);    // menu window
-        public static readonly Color EditorBg = C(18, 20, 26);       // #12141A
-        public static readonly Color Hud = C(18, 20, 26, 0.82f);
+        public static Color Panel = C(23, 25, 33, 0.97f);    // menu window
+        public static Color EditorBg = C(18, 20, 26);       // #12141A
+        public static Color Hud = C(18, 20, 26, 0.82f);
         public static readonly Color Surface = new Color(1f, 1f, 1f, 0.04f);
         public static readonly Color Divider = new Color(1f, 1f, 1f, 0.08f);
-        public static readonly Color Field = C(11, 13, 17);           // #0B0D11
+        public static Color Field = C(11, 13, 17);           // #0B0D11
         public static readonly Color FieldBorder = new Color(1f, 1f, 1f, 0.15f);
         public static readonly Color OutlineBorder = new Color(1f, 1f, 1f, 0.18f);
-        public static readonly Color Button = C(0x38, 0x3D, 0x4D);
-        public static readonly Color ButtonHover = C(0x46, 0x4C, 0x5E);
-        public static readonly Color Text = C(0xED, 0xF0, 0xF5);
-        public static readonly Color Soft = C(0xD5, 0xDA, 0xE3);
-        public static readonly Color Dim = C(0xB3, 0xBA, 0xC9);
-        public static readonly Color Muted = C(0x9A, 0xA2, 0xB2);
-        public static readonly Color Faint = C(0x6B, 0x72, 0x85);
-        public static readonly Color SlashGrey = C(0x8A, 0x92, 0xA3);
+        public static Color Button = C(0x38, 0x3D, 0x4D);
+        public static Color ButtonHover = C(0x46, 0x4C, 0x5E);
+        public static Color Text = C(0xED, 0xF0, 0xF5);
+        public static Color Soft = C(0xD5, 0xDA, 0xE3);
+        public static Color Dim = C(0xB3, 0xBA, 0xC9);
+        public static Color Muted = C(0x9A, 0xA2, 0xB2);
+        public static Color Faint = C(0x6B, 0x72, 0x85);
+        public static Color SlashGrey = C(0x8A, 0x92, 0xA3);
         public static readonly Color Off = C(0x4A, 0x50, 0x62);
         public static readonly Color Warn = C(0xFF, 0xC4, 0x6B);
         public static readonly Color WarnDark = C(0x4A, 0x3A, 0x1A);
@@ -42,6 +42,33 @@ namespace SpeedrunTools
 
         public static Color Primary, Secondary, OnPrimary, HudAccent, OnHudAccent, Tint;
 
+        /// <summary>The profile's look: "tools" (this mod's own design) or "game" (matching Get To Work's HUD).</summary>
+        public static bool GameLook { get; private set; }
+        public const string GamePrimary = "#C05568", GameSecondary = "#F2F4F5"; // the HUD's grab-icon red (measured), and its white
+        private const string OldGamePrimary = "#C8475C"; // the first guess, swapped for the measured red
+
+        /// <summary>
+        /// Get To Work's HUD: white Noto Sans text on see-through black panels with no colour cast (its timer, speed
+        /// and grab panels). The tools look keeps the design canvas's blue-grey panels and Inter-style text.
+        /// </summary>
+        private static void ApplyLook(bool game)
+        {
+            GameLook = game;
+            Panel = game ? C(24, 24, 26, 0.96f) : C(23, 25, 33, 0.97f);
+            EditorBg = game ? C(20, 20, 22) : C(18, 20, 26);
+            Hud = game ? C(0, 0, 0, 0.28f) : C(18, 20, 26, 0.82f); // measured off the game's speed and grab panels
+            Field = game ? C(12, 12, 13) : C(11, 13, 17);
+            Button = game ? C(0x3E, 0x3F, 0x43) : C(0x38, 0x3D, 0x4D);
+            ButtonHover = game ? C(0x4C, 0x4D, 0x52) : C(0x46, 0x4C, 0x5E);
+            // the game's panels are light, so its greys are near-white to stay readable over bright scenes
+            Text = game ? C(0xF7, 0xF8, 0xF9) : C(0xED, 0xF0, 0xF5);
+            Soft = game ? C(0xF0, 0xF1, 0xF3) : C(0xD5, 0xDA, 0xE3);
+            Dim = game ? C(0xE3, 0xE5, 0xE8) : C(0xB3, 0xBA, 0xC9);
+            Muted = game ? C(0xCF, 0xD2, 0xD6) : C(0x9A, 0xA2, 0xB2);
+            Faint = game ? C(0xAC, 0xAF, 0xB4) : C(0x6B, 0x72, 0x85);
+            SlashGrey = game ? C(0xC4, 0xC7, 0xCC) : C(0x8A, 0x92, 0xA3);
+        }
+
         public static GUISkin Skin;
         public static GUIStyle Title, Version, Body, Name, Desc, Caps, Small, Hint, Tiny, MonoSmall, MonoBold, Section, FieldTitle,
             Btn, BtnSmall, PrimaryBtn, PrimarySmall, Outline, Remove, TabOn, TabOff, Listening, Clashing, CapField, Dropdown, Plain,
@@ -50,6 +77,9 @@ namespace SpeedrunTools
         public static Texture2D White, Disc, StickRing;
         public static Font Sans, Mono;
         private static string _builtP, _builtS;
+        private static bool _builtGame;
+        private static Font _toolsSans, _toolsMono, _gameSans, _gameBold;
+        private static float _fontRetryAt;
         private static readonly List<Object> _owned = new List<Object>();
         private static readonly Dictionary<string, GUIStyle> _boxes = new Dictionary<string, GUIStyle>();
         private static bool _collect;
@@ -59,8 +89,12 @@ namespace SpeedrunTools
         public static void Ensure()
         {
             var p = Store.Active;
-            if (Skin != null && _builtP == p.Primary && _builtS == p.Secondary) return;
-            _builtP = p.Primary; _builtS = p.Secondary;
+            bool game = p.Look != "tools";
+            if (game && p.Primary == OldGamePrimary) { p.Primary = GamePrimary; Store.MarkProfile(); }
+            if (game && _gameSans == null && Time.unscaledTime >= _fontRetryAt) { _fontRetryAt = Time.unscaledTime + 2f; FindGameFont(); if (_gameSans != null) _builtP = null; }
+            if (Skin != null && _builtP == p.Primary && _builtS == p.Secondary && _builtGame == game) return;
+            _builtP = p.Primary; _builtS = p.Secondary; _builtGame = game;
+            ApplyLook(game);
 
             // free the previous build: dragging a colour slider rebuilds many times a second
             foreach (var old in _owned) if (old != null) Object.Destroy(old);
@@ -72,11 +106,14 @@ namespace SpeedrunTools
             Primary = Parse(p.Primary, C(0x2B, 0x80, 0x51));
             Secondary = Parse(p.Secondary, C(0x7F, 0xB4, 0xFF));
             OnPrimary = OnPrimaryFor(Primary);
-            HudAccent = Color.Lerp(Primary, Color.white, 0.35f);   // the design's lighter primary for the HUD
+            HudAccent = Primary; // the overlays draw the chosen colour exactly
             OnHudAccent = OnPrimaryFor(HudAccent);
             Tint = new Color(Primary.r, Primary.g, Primary.b, 0.18f);
 
-            if (Sans == null) LoadFonts();
+            if (_toolsSans == null) LoadFonts();
+            // the game style uses the game's Noto Sans for everything, numbers included, as its HUD does
+            Sans = game && _gameSans != null ? _gameSans : _toolsSans;
+            Mono = game && _gameSans != null ? _gameSans : _toolsMono;
             if (White == null)
             {
                 White = Solid(Color.white);
@@ -182,12 +219,24 @@ namespace SpeedrunTools
             // The canvas uses Inter and JetBrains Mono. Use them if installed, else the closest Windows fonts;
             // the later names also fill in symbols (arrows, ✓) the first ones lack. Under Proton, where OS
             // fonts may be missing, fall back to the game's own Noto Sans.
-            var game = Resources.FindObjectsOfTypeAll<Font>();
-            var noto = game.FirstOrDefault(f => f.name == "Core-NotoSans-Regular");
-            Sans = OsFont(new[] { "Inter", "Segoe UI", "Segoe UI Symbol", "Arial" }) ?? noto;
-            Mono = OsFont(new[] { "JetBrains Mono", "Consolas", "Segoe UI Symbol" }) ?? Sans;
-            if (Sans == null) Sans = GUI.skin.font;
-            if (Mono == null) Mono = Sans;
+            FindGameFont();
+            _toolsSans = OsFont(new[] { "Inter", "Segoe UI", "Segoe UI Symbol", "Arial" }) ?? _gameSans;
+            if (_toolsSans == null) _toolsSans = GUI.skin.font;
+            _toolsMono = OsFont(new[] { "JetBrains Mono", "Consolas", "Segoe UI Symbol" }) ?? _toolsSans;
+        }
+
+        /// <summary>The game's own UI font (Noto Sans, the face of its timer and menus), once its assets are loaded.</summary>
+        private static void FindGameFont()
+        {
+            if (_gameSans != null) return;
+            try
+            {
+                var all = Resources.FindObjectsOfTypeAll<Font>();
+                _gameSans = all.FirstOrDefault(f => f.name == "Core-NotoSans-Regular");
+                _gameBold = all.FirstOrDefault(f => f.name == "Core-NotoSans-Bold");
+                if (_gameSans != null) Plugin.Log.LogInfo("Game font found: Noto Sans" + (_gameBold != null ? " (with its bold)" : " (bold is synthesised)"));
+            }
+            catch { }
         }
 
         private static Font OsFont(string[] names)
@@ -206,6 +255,7 @@ namespace SpeedrunTools
         private static GUIStyle Text15(int size, Color c, bool bold, bool wrap)
         {
             var s = new GUIStyle(Skin.label) { fontSize = size, wordWrap = wrap, fontStyle = bold ? FontStyle.Bold : FontStyle.Normal };
+            if (bold && GameLook && _gameBold != null) { s.font = _gameBold; s.fontStyle = FontStyle.Normal; }
             Colors(s, c);
             return s;
         }
@@ -330,6 +380,8 @@ namespace SpeedrunTools
             _scratch.font = mono ? Mono : Sans;
             _scratch.fontSize = Mathf.Max(6, Mathf.RoundToInt(size));
             _scratch.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            // the game's own bold face where it has one, not a thickened regular
+            if (bold && GameLook && _gameBold != null) { _scratch.font = _gameBold; _scratch.fontStyle = FontStyle.Normal; }
         }
 
         /// <summary>

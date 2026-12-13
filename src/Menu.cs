@@ -781,23 +781,33 @@ namespace SpeedrunTools
 
         private static readonly (string name, string p, string s)[] Presets =
         {
-            ("Office Green (default)", "#2B8051", "#7FB4FF"), ("Sunset", "#C2561E", "#4FD1C5"), ("Royal", "#5B4BC4", "#FFC857"), ("Ocean", "#1F6FB2", "#FF8C69"),
+            ("Office Green", "#2B8051", "#7FB4FF"), ("Sunset", "#C2561E", "#4FD1C5"), ("Royal", "#5B4BC4", "#FFC857"), ("Ocean", "#1F6FB2", "#FF8C69"),
             ("Neon", "#B0287A", "#3EE6C8"), ("Forest", "#4F7A28", "#F2C14E"), ("Slate", "#4A5368", "#E6E9EF"), ("Colour-blind safe", "#0F6CBD", "#F2A33A"),
         };
 
         private static void ThemeTab()
         {
             var p = Store.Active;
-            Intro("Colours for this menu and every overlay. Saved with the profile, so each setup can look different. Click a swatch to change it.");
+            Intro("Colours for the menu and overlays, saved per profile. Click a swatch to change it.");
             float card = (CW - 12) / 2f;
             GUILayout.BeginHorizontal();
-            ColourCard("primary", "Primary", "Buttons, switches, selection, steering stick", Theme.Primary, card);
+            ColourCard("primary", "Primary", "Buttons, switches, steering stick", Theme.Primary, card);
             GUILayout.Space(12);
-            ColourCard("secondary", "Secondary", "Camera stick, highlights, FPS-switch message", Theme.Secondary, card);
+            ColourCard("secondary", "Secondary", "Camera stick, highlights", Theme.Secondary, card);
             GUILayout.EndHorizontal();
             if (_editColour != null) ColourEditor();
 
             GUILayout.Space(9);
+            GUILayout.Label("STYLE", Theme.Caps);
+            GUILayout.Space(8);
+            GUILayout.BeginHorizontal();
+            float half = (CW - 8) / 2f;
+            LookTile("tools", "Speedrun Tools", "Blue-grey panels", half);
+            GUILayout.Space(8);
+            LookTile("game", "Get To Work", "The game's own HUD look (default)", half);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(14);
             GUILayout.Label("SUGGESTED THEMES", Theme.Caps);
             GUILayout.Space(8);
             float tile = (CW - 24) / 4f;
@@ -851,18 +861,38 @@ namespace SpeedrunTools
             GUILayout.Space(12);
             float btn = Mathf.Max(Theme.Contrast(Theme.Primary, Color.white), Theme.Contrast(Theme.Primary, Theme.Ink));
             float sec = Theme.Contrast(Theme.Secondary, new Color(23 / 255f, 25 / 255f, 33 / 255f));
-            bool ok = btn >= 4.5f && sec >= 3f;
-            string msg = ok ? $"Readable: button text {btn:0.0}:1 · secondary on panel {sec:0.0}:1"
-                : btn < 4.5f ? $"Button text is hard to read ({btn:0.0}:1): pick a darker or lighter primary" : $"Secondary is too dark on the panel ({sec:0.0}:1): pick a lighter one";
+            // button labels are bold, so 3:1 reads comfortably (the bar WCAG sets for large or bold text)
+            bool ok = btn >= 3f && sec >= 3f;
+            string msg = ok ? $"Readable ({btn:0.0}:1 · {sec:0.0}:1)"
+                : btn < 3f ? $"Low button contrast ({btn:0.0}:1)" : $"Secondary too dark ({sec:0.0}:1)";
             GUILayout.BeginHorizontal();
             var ms = new GUIStyle(Theme.Hint) { fontStyle = FontStyle.Bold, wordWrap = false, alignment = TextAnchor.MiddleLeft, fixedHeight = 44 };
             ms.normal.textColor = ok ? Theme.Good : Theme.Warn;
             GUILayout.Label(msg, ms, GUILayout.Width(400));
             GUILayout.FlexibleSpace();
-            Ui.Button("Reset to default", () => { p.Primary = "#2B8051"; p.Secondary = "#7FB4FF"; _hex = null; Store.MarkProfile(); });
+            Ui.Button("Reset to default", () => { p.Primary = Theme.GamePrimary; p.Secondary = Theme.GameSecondary; p.Look = "game"; _hex = null; Store.MarkProfile(); });
             GUILayout.Space(10);
             Ui.Button("Copy theme code", () => { GUIUtility.systemCopyBuffer = $"{p.Primary},{p.Secondary}"; Note("Theme code copied to the clipboard."); });
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>A style tile: picking the game's style also picks its colours (the HUD's red and white).</summary>
+        private static void LookTile(string look, string name, string desc, float width)
+        {
+            var p = Store.Active;
+            var r = GUILayoutUtility.GetRect(width, 56, GUILayout.Width(width), GUILayout.Height(56));
+            bool on = (p.Look == "tools" ? "tools" : "game") == look;
+            bool clicked = Ui.Hit(r, out bool hover);
+            if (on) Theme.Box(r, new Color(1f, 1f, 1f, 0.10f), 8, Theme.Text);
+            else Theme.Box(r, new Color(1f, 1f, 1f, hover ? 0.07f : 0.04f), 8);
+            Theme.Write(new Rect(r.x + 14, r.y + 8, r.width - 28, 20), name, Theme.Text, 14, TextAnchor.MiddleLeft, true);
+            Theme.Write(new Rect(r.x + 14, r.y + 29, r.width - 28, 18), desc, Theme.Muted, 12, TextAnchor.MiddleLeft);
+            if (!clicked || on) return;
+            p.Look = look;
+            if (look == "game") { p.Primary = Theme.GamePrimary; p.Secondary = Theme.GameSecondary; }
+            else if (p.Primary == Theme.GamePrimary && p.Secondary == Theme.GameSecondary) { p.Primary = "#2B8051"; p.Secondary = "#7FB4FF"; }
+            _hex = null;
+            Store.MarkProfile();
         }
 
         private static void MiniStick(Rect r, Vector2 v, Color c)

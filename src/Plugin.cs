@@ -9,7 +9,7 @@ namespace SpeedrunTools
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.Dullfin.SpeedrunTools";
-        public const string Version = "0.1.1";
+        public const string Version = "0.2.0";
 
         internal static ManualLogSource Log;
 
@@ -65,6 +65,7 @@ namespace SpeedrunTools
                 GameHooks.SyncPadMode(GameHooks.BlockGameInput, Ui.PadMode);
                 PauseGameUi(GameHooks.BlockGameInput);
                 Pause.Update(Menu.Open || Overlay.Editing, Store.Settings.PauseWithMenu);
+                BehindMenu.Update();
                 Menu.Wheel();
                 Fps.Update();
                 Overlay.Update();
@@ -155,7 +156,17 @@ namespace SpeedrunTools
                 var old = GUI.skin;
                 GUI.skin = Theme.Skin;
                 GUI.depth = -100;
-                if (!GameHooks.OnTitleScreen || Overlay.Editing) Overlay.Draw();
+                if (!GameHooks.OnTitleScreen || Overlay.Editing)
+                {
+                    if (!BehindMenu.Using) Overlay.Draw();
+                    else if (Event.current.type == EventType.Repaint)
+                    {
+                        // the game's menu is up: the overlays go on the layer behind it
+                        BehindMenu.Begin();
+                        try { Overlay.Draw(); }
+                        finally { BehindMenu.End(); }
+                    }
+                }
                 if (Importer.Show) Importer.Draw();
                 else Menu.Draw();
                 GUI.skin = old;

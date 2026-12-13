@@ -22,6 +22,12 @@ namespace SpeedrunTools
             get { float s = 0f; foreach (var b in Best) s += b; return s; }
         }
 
+        /// <summary>How many splits have a best yet: the sum of best only covers those.</summary>
+        public int WithBest
+        {
+            get { int n = 0; foreach (var b in Best) if (b > 0f) n++; return n; }
+        }
+
         public bool Complete
         {
             get { foreach (var b in Best) if (b <= 0f) return false; return true; }

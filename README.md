@@ -14,10 +14,10 @@ A BepInEx 5 plugin for **Get To Work** with an FPS display, an FPS switcher, an 
 - **Attempts:** per profile, today, and finished runs. Counts reset on New Game, Restart or the restart bind.
 - **Verification label:** mod version, FPS cap and profile, with a red warning while the Practice Mod is on.
 - **Restart bind:** does the same as the Esc menu's Restart.
-- **Layout editor:** drag widgets anywhere, size 20–250% and opacity per widget, snapping, and Cancel.
+- **Layout editor:** drag widgets anywhere, size 20–250% and background opacity per widget, snapping, and Cancel.
 - **Profiles:** create, swap with binds, and share as codes.
 - **OBS:** text files for FPS, grabs, podcasts, attempts and more.
-- **Theme:** primary and secondary colours, plus 8 preset themes.
+- **Theme:** by default matches the game's HUD (its font, white text, see-through panels, its red and white), with an alternative Speedrun Tools style, primary and secondary colours, and 8 preset themes.
 - **Tools menu:**
   - movable and resizable, with no dimming behind it;
   - opens the game's own Esc pause underneath;
@@ -82,14 +82,14 @@ The menu window doesn't dim the game, so you can see overlay changes behind it. 
   - Input viewer: auto, sticks, keys or bars.
   - Grabs: total, or per split against your PB. Its Options show the saved PB (main game and Doinkler Special separately) with a Reset PB button, which asks you to confirm.
   - Podcasts: count and bar, count only, or full, which also lists each split that has podcasts (AFJ 0/1 1 left, WW 1/3 2 left, ...) with the current split highlighted. Each podcast counts toward its own split wherever you hear it, so grabbing a Middle Management podcast early ticks off Middle Management, not the split you're in. Loading a save shows the podcasts that save has heard. The number to get per split: Applying For Jobs 1, Warehouse Worker 3, Unpaid Intern 2, Junior Financial Analyst 2, Middle Manager Interview 1, Middle Management 5, Department Head 1, Vice President 3, CEO 1.
-  - Version label: shows the mod version, cap and profile. While the Practice Mod is loaded it also shows **PRACTICE MOD ON** in red, because runs made with it are invalid for the leaderboard. Its opacity can't go below 50%, so it stays readable on a run video.
+  - Version label: shows the mod version, cap and profile. While the Practice Mod is loaded it also shows **PRACTICE MOD ON** in red, because runs made with it are invalid for the leaderboard.
   - Also here: HUD scale, resetting grabs on teleport, and **Pause game in menu** (on by default). While the tools menu or layout editor is open, the game's own Esc menu is opened underneath (its buttons hidden), so the game pauses and frees the cursor exactly as it does for Esc. Closing the tools closes it again.
-  - In the layout editor each widget has its own size (20% to 250%) and opacity (10% to 100%).
+  - In the layout editor each widget has its own size (20% to 250%) and background opacity (0% to 100%). Opacity only fades the panel behind a widget; its text and graphics stay fully visible.
 - **FPS switcher:** an on/off switch at the top, then editable caps, each with its own key and pad bind. 0 means uncapped. Off hands the frame rate back to the game and hides the cap binds.
 - **Split times** (in Overlays): 5 splits around the current one or the full list. Its Options show each category's sum of best and split attempts (main game and Doinkler Special separately) with a Reset that asks you to confirm.
 - **Profiles:** use, create, duplicate, rename and delete profiles. You can share a profile as a code (`STP1:…`) or add one from a code.
 - **Stream (OBS):** writes `fps.txt`, `grabs.txt`, `podcasts.txt`, `podcasts_split.txt`, `split_time.txt`, `split_attempts.txt`, `sum_of_best.txt` and other values to `BepInEx\SpeedrunTools\stream` for OBS text sources.
-- **Theme:** primary and secondary colours, 8 suggested themes, and a readability check.
+- **Theme:** the style (Get To Work, the default, to match the game's HUD with its Noto Sans font, white text and see-through panels, plus its red and white; or Speedrun Tools with blue-grey panels), primary and secondary colours, 8 suggested themes, and a readability check.
 - **Menu & binds:** global binds, plus the list of other mods' keys it checks against.
 
 Settings are saved in `BepInEx\config\SpeedrunTools\` (`settings.json` and `profiles\*.json`).
@@ -106,4 +106,6 @@ The build copies the DLL into the game's `BepInEx\plugins`. Add `-p:DeployToGame
 
 - With **Pause game in menu** on (the default), the game sits in its own Esc menu while the tools are open. With it off, the game keeps running but gets no input.
 - Grabs only count when you're grounded and the grab is off cooldown, the same rule as GTW-Grab-Counter.
+- The overlays hide on the game's opening, title and loading screens. The version label stays, so it's on screen for the whole run. Over the game's pause and settings menus the overlays stay, on a layer behind the menu.
+- In the Doinkler levels the overlays split the way the game does: Doinkler Special by height (0%, 10% ... 100%) and the Doinkler Portfolio by world (W1, W2 ...). Each mode keeps its own PB grabs, the podcast widget shows none, and split times aren't kept in the Portfolio.
 - The FPS lows ignore loading screens, alt-tab, and the first second after a load.

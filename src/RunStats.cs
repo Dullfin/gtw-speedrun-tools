@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace SpeedrunTools
@@ -7,17 +8,19 @@ namespace SpeedrunTools
     internal static class RunStats
     {
         public static int Grabs;
-        public static int[] SplitGrabs = new int[GameHooks.ChapterCount];
+        public static int[] SplitGrabs = new int[GameHooks.MaxSplits]; // room for every mode's splits
         public static int Today, Finished;
         private static bool _endCounted;
 
-        public static string PbKey => GameHooks.DoinklerSpecial ? "doinkler" : "main";
+        // each mode keeps its own PB: Doinkler runs never overwrite the main game's
+        public static string PbKey => GameHooks.DoinklerSpecial ? "doinkler" : GameHooks.DoinklerPortfolio ? "portfolio" : "main";
         public static PbRecord Pb => Store.Settings.Pbs.TryGetValue(PbKey, out var r) ? r : null;
 
         public static void Init()
         {
             GameHooks.Grabbed += OnGrab;
             GameHooks.NewRun += OnNewRun;
+            GameHooks.StageRestart += OnStageRestart;
             int day = DateTime.Now.DayOfYear + DateTime.Now.Year * 1000;
             if (Store.Settings.SessionDay != day) { Store.Settings.SessionDay = day; Store.MarkSettings(); }
         }
@@ -38,6 +41,16 @@ namespace SpeedrunTools
             Today++;
             Store.MarkProfile();
             Plugin.Log.LogInfo($"New run: attempt {Store.Active.Attempts}");
+        }
+
+        /// <summary>A Doinkler Portfolio level started over in place: a new attempt, with the grabs reset.</summary>
+        private static void OnStageRestart()
+        {
+            ResetRun();
+            Store.Active.Attempts++;
+            Today++;
+            Store.MarkProfile();
+            Plugin.Log.LogInfo($"Doinkler restart: attempt {Store.Active.Attempts}");
         }
 
         public static void ResetRun()
@@ -65,7 +78,7 @@ namespace SpeedrunTools
             var pb = Pb;
             if (t > 0f && (pb == null || t < pb.Seconds))
             {
-                Store.Settings.Pbs[PbKey] = new PbRecord { Seconds = t, Grabs = (int[])SplitGrabs.Clone() };
+                Store.Settings.Pbs[PbKey] = new PbRecord { Seconds = t, Grabs = SplitGrabs.Take(GameHooks.SplitCount).ToArray() };
                 Store.MarkSettings();
                 Plugin.Log.LogInfo($"New PB grabs saved ({t:0.00}s, {Grabs} grabs).");
             }

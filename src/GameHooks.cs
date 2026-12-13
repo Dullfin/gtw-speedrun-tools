@@ -46,6 +46,8 @@ namespace SpeedrunTools
             get { if (_state == null) _state = UnityEngine.Object.FindFirstObjectByType<GTWGameState>(FindObjectsInactive.Include); return _state; }
         }
 
+        /// <summary>Out of play: the opening and title screens (no player yet) or a loading screen.</summary>
+        public static bool OutOfPlay { get { try { return Player == null || Loading; } catch { return true; } } }
         public static bool Loading { get { try { return Isto.Core.Game.GameState.CurrentlyLoading; } catch { return false; } } }
         public static bool OnTitleScreen { get { try { var s = State; return s != null && s.IsInTitleScene(); } catch { return false; } } }
         public static bool DoinklerPortfolio { get { try { var s = State; return s != null && s.IsDoinklerPortfolio; } catch { return false; } } }
@@ -91,9 +93,44 @@ namespace SpeedrunTools
             "Middle Manager Interview", "Middle Management", "Department Head", "Vice President", "CEO",
         };
         private static readonly string[] MainShort = { "AFJ", "YFI", "WT", "WW", "UI", "JFA", "MMI", "MM", "DH", "VP", "CEO" };
+        /// <summary>The main game's split count (the size of per-split records).</summary>
         public static int ChapterCount => MainChapters.Length;
-        public static string ChapterShort(int c) => c >= 0 && c < MainShort.Length ? MainShort[c] : (c + 1).ToString();
-        public static string ChapterName(int c) => c < 0 ? "Start" : c < MainChapters.Length ? MainChapters[c] : "Chapter " + (c + 1);
+        /// <summary>Room for per-split run counts in any mode (the Doinkler Portfolio splits by world).</summary>
+        public const int MaxSplits = 32;
+
+        /// <summary>Doinkler Special or Portfolio, which split differently from the main game and have no podcasts.</summary>
+        public static bool Doinkler => DoinklerSpecial || DoinklerPortfolio;
+
+        /// <summary>
+        /// Splits in the current mode, as the game counts them: the main game's 11 chapters, Doinkler Special's 11
+        /// height steps (0%, 10% ... 100%), or one per Doinkler Portfolio world.
+        /// </summary>
+        public static int SplitCount
+        {
+            get
+            {
+                if (DoinklerPortfolio)
+                {
+                    try { int n = State.GetDoinklerWorldCount(); if (n > 0) return Mathf.Min(n, MaxSplits); } catch { }
+                }
+                return MainChapters.Length;
+            }
+        }
+
+        public static string ChapterShort(int c)
+        {
+            if (DoinklerSpecial) return c < 0 ? "-" : Mathf.Min(c, 10) * 10 + "%";
+            if (DoinklerPortfolio) return c < 0 ? "-" : "W" + (c + 1);
+            return c >= 0 && c < MainShort.Length ? MainShort[c] : (c + 1).ToString();
+        }
+
+        public static string ChapterName(int c)
+        {
+            if (c < 0) return "Start";
+            if (DoinklerSpecial) return "Height " + Mathf.Min(c, 10) * 10 + "%";
+            if (DoinklerPortfolio) return "World " + (c + 1);
+            return c < MainChapters.Length ? MainChapters[c] : "Chapter " + (c + 1);
+        }
 
         // ---------- input ----------
 
@@ -276,6 +313,36 @@ namespace SpeedrunTools
 
         [HarmonyPatch(typeof(Isto.GTW.UI.GTWUINextLevelPopup), "StartNextWorldLevel")]
         private static class NextLevelPatch
+        {
+            public static bool Active;
+            private static void Prefix() => Active = true;
+            private static void Finalizer() => Active = false;
+        }
+
+        /// <summary>
+        /// A Doinkler Portfolio level started over in place: the restart button, a fall, or Retry on the end-of-level
+        /// popup (the game zeroes the level's time). Doinkler Special raises the same event, but there it only puts you
+        /// back at your checkpoint with the clock running, so it isn't a new attempt.
+        /// </summary>
+        public static event Action StageRestart;
+
+        /// <summary>
+        /// Doinkler levels restart without reloading: everything raises DOINKLER_STAGE_RESET, which the game's level
+        /// time manager handles (and counts as an attempt itself). Next Level on the end-of-level popup raises it too,
+        /// but carries on the same run, so it's left out.
+        /// </summary>
+        [HarmonyPatch(typeof(Isto.GTW.Managers.GTWDoinklerLevelTimeManager), "Events_OnDoinklerStageReset")]
+        private static class StageResetPatch
+        {
+            private static void Prefix()
+            {
+                try { if (!NextStagePatch.Active && !Loading && DoinklerPortfolio) StageRestart?.Invoke(); }
+                catch (Exception e) { Plugin.Log.LogWarning("Stage restart hook: " + e.Message); }
+            }
+        }
+
+        [HarmonyPatch(typeof(Isto.GTW.UI.GTWUINextLevelPopup), "Button_NextLevel")]
+        private static class NextStagePatch
         {
             public static bool Active;
             private static void Prefix() => Active = true;
