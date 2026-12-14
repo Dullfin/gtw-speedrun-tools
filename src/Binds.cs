@@ -171,10 +171,11 @@ namespace SpeedrunTools
         public static readonly List<Taken> Binds = new List<Taken>();
         public static string PracticeVersion;
         public static bool PracticeFound => PracticeVersion != null;
-        public const string PracticeGuid = "com.Palmblom.SpeedrunPracticeMod";
+        /// <summary>Practice Mod 4.x (the rewrite), then the original Practice Mod's 3.x and 1.x IDs.</summary>
+        public static readonly string[] PracticeGuids = { "com.Dullfin.PracticeMod", "com.palmblom.practicemod", "com.Palmblom.SpeedrunPracticeMod" };
 
-        /// <summary>True while the Practice Mod is actually loaded this session (not just installed), which makes runs leaderboard-invalid.</summary>
-        public static bool PracticeLoaded => BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(PracticeGuid);
+        /// <summary>True while a Practice Mod is actually loaded this session (not just installed), which makes runs leaderboard-invalid.</summary>
+        public static bool PracticeLoaded => PracticeGuids.Any(BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey);
         public static bool FpsLimitFound;
         public static bool TasFound;
         public static string TasCfg => Path.Combine(Paths.ConfigPath, "com.Dullfin.GTWTas.cfg");
@@ -192,6 +193,53 @@ namespace SpeedrunTools
         };
 
         public static string PracticeCfg => Path.Combine(Paths.ConfigPath, "com.Palmblom.SpeedrunPracticeMod.cfg");
+        public static string Practice3Cfg => Path.Combine(Paths.ConfigPath, "com.palmblom.practicemod.cfg");
+        public static string GtwPracticeSettings => Path.Combine(Paths.ConfigPath, "GTWPracticeMod", "settings.json");
+
+        private static readonly Dictionary<string, string> GtwPracticeNames = new Dictionary<string, string>
+        {
+            { "menu", "Practice menu" }, { "setCheckpoint", "Set checkpoint" }, { "teleport", "Teleport" }, { "noclip", "Noclip" },
+            { "noclipUp", "Noclip up" }, { "noclipDown", "Noclip down" }, { "noclipFast", "Noclip fast" }, { "slowMotion", "Slow motion" },
+            { "physics", "Physics mod" }, { "climbHelper", "Climb helper" }, { "linePrediction", "Line prediction" }, { "watch", "Watch on screen" }, { "segmentEnd", "Set segment end" }, { "rewind", "Rewind" }, { "trail", "Trail" },
+        };
+
+        private static readonly Dictionary<string, string> Practice3Names = new Dictionary<string, string>
+        {
+            { "Menu", "Practice menu" }, { "Noclip", "Noclip" }, { "NoclipUp", "Noclip up" }, { "NoclipDown", "Noclip down" },
+            { "NoclipFast", "Noclip fast" }, { "Teleport", "Teleport" }, { "TimeScale", "Time scale" }, { "TempCheckpoint", "Set checkpoint" },
+            { "PhysicsMod", "Physics mod" },
+        };
+
+        private static bool Loaded(string guid, out string version)
+        {
+            version = null;
+            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(guid, out var info)) return false;
+            version = info.Metadata.Version.ToString();
+            return true;
+        }
+
+        /// <summary>Practice Mod 4.x's binds, from its settings.json: each action has a key, a second key and a pad bind.</summary>
+        private static void LoadGtwPractice()
+        {
+            try
+            {
+                var root = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(GtwPracticeSettings));
+                if (!(root["Binds"] is Newtonsoft.Json.Linq.JObject binds)) return;
+                foreach (var prop in binds.Properties())
+                {
+                    if (!GtwPracticeNames.TryGetValue(prop.Name, out var action)) continue;
+                    foreach (var slot in new[] { "Key", "AltKey", "Pad" })
+                    {
+                        // a chord's last key is the one that fires it; its modifiers alone do nothing
+                        var keys = prop.Value[slot]?["Keys"] as Newtonsoft.Json.Linq.JArray;
+                        if (keys == null || keys.Count == 0) continue;
+                        if (TryKey((string)keys[keys.Count - 1], out var k) && k != KeyCode.None)
+                            Binds.Add(new Taken { Mod = "Practice Mod", Action = action, Key = k });
+                    }
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Couldn't read Practice Mod's binds: " + e.Message); }
+        }
         public static string FpsLimitCfg => Path.Combine(Paths.ConfigPath, "com.Palmblom.FpsLimitMod.cfg");
 
         private static readonly Dictionary<string, string> PracticeNames = new Dictionary<string, string>
@@ -206,7 +254,23 @@ namespace SpeedrunTools
         {
             Binds.Clear();
             PracticeVersion = null;
-            if (File.Exists(PracticeCfg))
+            if (Loaded(PracticeGuids[0], out var gtwVersion) || (File.Exists(GtwPracticeSettings) && (PluginPath("practice mod") ?? PluginPath("gtwpracticemod")) != null))
+            {
+                PracticeVersion = gtwVersion ?? "";
+                if (File.Exists(GtwPracticeSettings)) LoadGtwPractice();
+            }
+            else if (Loaded(PracticeGuids[1], out var v3) && File.Exists(Practice3Cfg))
+            {
+                // 3.x: <Action>Binding1/2 = Key:Tab, JoyBtn:3:Y or JoyAxis:...; only keys are checked
+                PracticeVersion = v3;
+                foreach (var (key, value, _) in Cfg(Practice3Cfg))
+                {
+                    if (key == null || !key.Contains("Binding") || !value.StartsWith("Key:")) continue;
+                    if (Practice3Names.TryGetValue(key.Substring(0, key.IndexOf("Binding")), out var action) && TryKey(value.Substring(4), out var k) && k != KeyCode.None)
+                        Binds.Add(new Taken { Mod = "Practice Mod", Action = action, Key = k });
+                }
+            }
+            else if (File.Exists(PracticeCfg))
             {
                 foreach (var (key, value, header) in Cfg(PracticeCfg))
                 {
